@@ -37,6 +37,12 @@ All runtime configuration is validated in `src/config/env.ts`. Missing services 
 
 Add your own licensed files under `public/media/` as listed in `ASSETS.md`. Missing files fall back to short Web Audio tones for cute sounds, greetings, laughter, and effects. No copyrighted media is included. User-provided files can also be served from Supabase Storage via entries in `music_library` / `sound_library`.
 
+## Installing on Android
+
+Anya is an installable PWA: `vite-plugin-pwa` generates `manifest.webmanifest` (fullscreen, landscape, 192/512 px icons including a maskable icon) and a Workbox service worker that precaches the app and local media. `src/main.tsx` registers the service worker with `registerSW({ immediate: true })`.
+
+Serve it over HTTPS (or `localhost` during development), then in Chrome on Android open the browser menu and choose **Install app** / **Add to Home screen**. Because the UI is face-only, there is no in-app install button — installation is triggered from the browser menu. Once installed it opens fullscreen in landscape, and cached assets keep the face and local audio working offline.
+
 ## Interaction
 
 The face is the entire touch surface:
