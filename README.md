@@ -33,6 +33,12 @@ See `.env.example` for every variable.
 
 All runtime configuration is validated in `src/config/env.ts`. Missing services degrade gracefully: no Supabase means local defaults, no ESP32 means face and audio still work, no voice endpoint means touch interaction and autonomous behaviour continue.
 
+## Emotion, animation, and sound library
+
+Expressions are data-driven in `src/face/library/registry.ts` (`EMOTION_LIBRARY`), with pose defaults in `src/face/expressions.ts`, geometry in `src/face/geometry.ts`, and keyframe sampling in `src/face/useEmotionAnimation.ts`. Each emotion declares a mouth style, local sound IDs, and an optional looping keyframe animation (`closedArc`, `smileLift`, `sparkle`, `mouthOpen`, `cheekBoost`), so new emotions such as sad, crying, excited, laughing, dancing/singing, and idle can be added without changing the renderer.
+
+`happy` is the first animated emotion: closed inverted-U arcs (thicker through the middle, tapered rounded ends, upturned outer lash ticks) open into wide dome eyes with a flat/smiling lower edge, a thick arched upper lash, oversized circular catchlights, and a 4-point star sparkle, paired with an open happy mouth and reactive blush. Transitions respect natural blinking, gaze, and `prefers-reduced-motion`.
+
 ## Audio assets
 
 Add your own licensed files under `public/media/` as listed in `ASSETS.md`. Missing files fall back to short Web Audio tones for cute sounds, greetings, laughter, and effects. No copyrighted media is included. User-provided files can also be served from Supabase Storage via entries in `music_library` / `sound_library`.
@@ -77,7 +83,7 @@ src/
   behaviour/  state engine, priorities/arbitration, dance routines, config
   config/     environment parsing and key safety
   domain/     shared expressions, activities, gaze types
-  face/       reusable SVG eye geometry, expressions, animation hook
+  face/       reusable SVG eye geometry, expressions, emotion/animation/sound library, motion hook
   media/      asset registry, Web Audio player, procedural fallbacks
   robot/      ESP32 WebSocket client and protocol frames
   supabase/   typed client, local cache, store, RLS schema (../supabase/schema.sql)

@@ -1,6 +1,13 @@
 import type { EyeSide, Gaze } from '../domain/types';
 import type { EyeShape } from './expressions';
-import { EYE_CENTER, IRIS_RADIUS, IRIS_VERTICAL_RADIUS, PUPIL_RADIUS, buildEye } from './geometry';
+import {
+  EYE_CENTER,
+  IRIS_RADIUS,
+  IRIS_VERTICAL_RADIUS,
+  PUPIL_RADIUS,
+  buildClosedHappyArc,
+  buildEye,
+} from './geometry';
 import { clamp } from '../lib/clamp';
 
 type EyeProps = {
@@ -32,6 +39,9 @@ function irisFibers(cx: number, cy: number): readonly string[] {
 export function Eye({ side, shape, gaze }: EyeProps) {
   const id = `eye-${side}`;
   const geometry = buildEye(side, shape);
+  const closed = buildClosedHappyArc(side, shape.smileLift);
+  const closedArc = clamp(shape.closedArc, 0, 1);
+  const openAmount = 1 - closedArc;
   const outer = side === 'left' ? -1 : 1;
   const lookX = clamp(gaze.x, -1, 1);
   const lookY = clamp(gaze.y, -1, 1);
@@ -40,7 +50,12 @@ export function Eye({ side, shape, gaze }: EyeProps) {
   const pupilX = irisX + lookX * 8;
   const pupilY = irisY + lookY * 6;
   const pupilRadius = PUPIL_RADIUS * clamp(shape.pupil, 0.6, 1.3);
-  const lashWidth = 8 + clamp(shape.openness, 0, 1) * 4;
+  const lashWidth = 8 + clamp(shape.openness, 0, 1) * 4 + clamp(shape.smileLift, 0, 1) * 2;
+  const lidY = EYE_CENTER.y + 6;
+  const openTransform =
+    closedArc > 0.001
+      ? `translate(0 ${lidY}) scale(1 ${(0.18 + 0.82 * openAmount).toFixed(3)}) translate(0 ${-lidY})`
+      : undefined;
 
   return (
     <g>
@@ -90,119 +105,170 @@ export function Eye({ side, shape, gaze }: EyeProps) {
         </linearGradient>
       </defs>
 
-      <g clipPath={`url(#${id}-open)`}>
-        <ellipse cx={EYE_CENTER.x} cy={EYE_CENTER.y} rx={186} ry={184} fill={`url(#${id}-sclera)`} />
-        <ellipse
-          cx={EYE_CENTER.x}
-          cy={geometry.top + 26}
-          rx={150}
-          ry={40}
-          fill="#d98c9d"
-          opacity={0.18}
-        />
-
-        <g clipPath={`url(#${id}-iris)`}>
-          <ellipse cx={irisX} cy={irisY} rx={IRIS_RADIUS} ry={IRIS_VERTICAL_RADIUS} fill={`url(#${id}-iris)`} />
-          <g fill="#ffb3c4" opacity={0.16}>
-            {irisFibers(irisX, irisY).map((path, index) => (
-              <path key={index} d={path} />
-            ))}
-          </g>
-          <rect
-            x={irisX - IRIS_RADIUS}
-            y={irisY - IRIS_VERTICAL_RADIUS}
-            width={IRIS_RADIUS * 2}
-            height={IRIS_VERTICAL_RADIUS * 2}
-            fill={`url(#${id}-upper-shade)`}
-          />
-          <rect
-            x={irisX - IRIS_RADIUS}
-            y={irisY - IRIS_VERTICAL_RADIUS}
-            width={IRIS_RADIUS * 2}
-            height={IRIS_VERTICAL_RADIUS * 2}
-            fill={`url(#${id}-lower-glow)`}
-          />
+      <g opacity={openAmount} transform={openTransform}>
+        <g clipPath={`url(#${id}-open)`}>
+          <ellipse cx={EYE_CENTER.x} cy={EYE_CENTER.y} rx={186} ry={184} fill={`url(#${id}-sclera)`} />
           <ellipse
-            cx={irisX}
-            cy={irisY}
-            rx={IRIS_RADIUS - 4}
-            ry={IRIS_VERTICAL_RADIUS - 4}
-            fill="none"
-            stroke="#59081e"
-            strokeWidth={9}
-            opacity={0.75}
+            cx={EYE_CENTER.x}
+            cy={geometry.top + 26}
+            rx={150}
+            ry={40}
+            fill="#d98c9d"
+            opacity={0.18}
           />
-          <circle cx={pupilX} cy={pupilY} r={pupilRadius} fill={`url(#${id}-pupil)`} />
-          <circle
-            cx={pupilX}
-            cy={pupilY}
-            r={pupilRadius + 6}
-            fill="none"
-            stroke="#6d0d29"
-            strokeWidth={4}
-            opacity={0.55}
+
+          <g clipPath={`url(#${id}-iris)`}>
+            <ellipse cx={irisX} cy={irisY} rx={IRIS_RADIUS} ry={IRIS_VERTICAL_RADIUS} fill={`url(#${id}-iris)`} />
+            <g fill="#ffb3c4" opacity={0.16}>
+              {irisFibers(irisX, irisY).map((path, index) => (
+                <path key={index} d={path} />
+              ))}
+            </g>
+            <rect
+              x={irisX - IRIS_RADIUS}
+              y={irisY - IRIS_VERTICAL_RADIUS}
+              width={IRIS_RADIUS * 2}
+              height={IRIS_VERTICAL_RADIUS * 2}
+              fill={`url(#${id}-upper-shade)`}
+            />
+            <rect
+              x={irisX - IRIS_RADIUS}
+              y={irisY - IRIS_VERTICAL_RADIUS}
+              width={IRIS_RADIUS * 2}
+              height={IRIS_VERTICAL_RADIUS * 2}
+              fill={`url(#${id}-lower-glow)`}
+            />
+            <ellipse
+              cx={irisX}
+              cy={irisY}
+              rx={IRIS_RADIUS - 4}
+              ry={IRIS_VERTICAL_RADIUS - 4}
+              fill="none"
+              stroke="#59081e"
+              strokeWidth={9}
+              opacity={0.75}
+            />
+            <circle cx={pupilX} cy={pupilY} r={pupilRadius} fill={`url(#${id}-pupil)`} />
+            <circle
+              cx={pupilX}
+              cy={pupilY}
+              r={pupilRadius + 6}
+              fill="none"
+              stroke="#6d0d29"
+              strokeWidth={4}
+              opacity={0.55}
+            />
+            <AnimeHighlights cx={irisX} cy={irisY} outer={outer} sparkle={shape.sparkle} />
+          </g>
+
+          <ellipse
+            cx={geometry.inner.x - outer * 14}
+            cy={geometry.inner.y + 4}
+            rx={12}
+            ry={8}
+            fill="#f7bac5"
+            opacity={0.85}
           />
-          <AnimeHighlights cx={irisX} cy={irisY} outer={outer} />
         </g>
 
-        <ellipse
-          cx={geometry.inner.x - outer * 14}
-          cy={geometry.inner.y + 4}
-          rx={12}
-          ry={8}
-          fill="#f7bac5"
-          opacity={0.85}
+        <path
+          d={geometry.lowerLine}
+          fill="none"
+          stroke={`url(#${id}-lower-fade)`}
+          strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+        <path d={geometry.lashBand} fill={`url(#${id}-lash)`} />
+        <path d={geometry.lashFlick} fill="#3a0c1c" />
+        {geometry.spikes.map((path, index) => (
+          <path key={index} d={path} fill="#3a0c1c" />
+        ))}
+        <path
+          d={geometry.upperLine}
+          fill="none"
+          stroke="#3a0c1c"
+          strokeWidth={lashWidth}
+          strokeLinecap="round"
+        />
+        <path
+          d={`M ${geometry.outer.x} ${geometry.outer.y} L ${geometry.outer.x + outer * 11} ${geometry.outer.y + 13} L ${geometry.outer.x - outer * 5} ${geometry.outer.y + 4} Z`}
+          fill="#4a1124"
+          opacity={0.7}
         />
       </g>
 
-      <path
-        d={geometry.lowerLine}
-        fill="none"
-        stroke={`url(#${id}-lower-fade)`}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-      />
-      <path d={geometry.lashBand} fill={`url(#${id}-lash)`} />
-      <path d={geometry.lashFlick} fill="#3a0c1c" />
-      {geometry.spikes.map((path, index) => (
-        <path key={index} d={path} fill="#3a0c1c" />
-      ))}
-      <path
-        d={geometry.upperLine}
-        fill="none"
-        stroke="#3a0c1c"
-        strokeWidth={lashWidth}
-        strokeLinecap="round"
-      />
-      <path
-        d={`M ${geometry.outer.x} ${geometry.outer.y} L ${geometry.outer.x + outer * 11} ${geometry.outer.y + 13} L ${geometry.outer.x - outer * 5} ${geometry.outer.y + 4} Z`}
-        fill="#4a1124"
-        opacity={0.7}
-      />
+      <g opacity={closedArc} transform={`translate(0 ${((1 - closedArc) * 14).toFixed(2)})`}>
+        <path
+          d={closed.arc}
+          fill="none"
+          stroke="#3a0c1c"
+          strokeWidth={11}
+          strokeLinecap="round"
+        />
+        <path
+          d={closed.thickCenter}
+          fill="none"
+          stroke="#3a0c1c"
+          strokeWidth={16}
+          strokeLinecap="round"
+        />
+        {closed.lashTicks.map((path, index) => (
+          <path
+            key={index}
+            d={path}
+            fill="none"
+            stroke="#3a0c1c"
+            strokeWidth={5.5}
+            strokeLinecap="round"
+          />
+        ))}
+      </g>
     </g>
   );
 }
 
-function AnimeHighlights({ cx, cy, outer }: { cx: number; cy: number; outer: number }) {
+function AnimeHighlights({
+  cx,
+  cy,
+  outer,
+  sparkle,
+}: {
+  cx: number;
+  cy: number;
+  outer: number;
+  sparkle: number;
+}) {
+  const boost = clamp(sparkle, 0, 1);
   const hx = cx + outer * 44;
   const hy = cy - 50;
-  const sx = cx - outer * 40;
-  const sy = cy - 36;
+  const sx = cx - outer * (40 + boost * 4);
+  const sy = cy - (36 + boost * 2);
+  const starR = 12 + boost * 22;
+  const waist = 2 + boost * 2.5;
   return (
     <g>
       <ellipse
         cx={hx}
         cy={hy}
-        rx={30}
-        ry={21}
+        rx={30 + boost * 6}
+        ry={21 + boost * 14}
         fill="#ffffff"
-        transform={`rotate(${-28 * outer} ${hx} ${hy})`}
+        transform={`rotate(${(-28 * outer * (1 - boost)).toFixed(2)} ${hx} ${hy})`}
       />
       <path
-        d={`M ${sx} ${sy - 12} Q ${sx + 2} ${sy - 2} ${sx + 12} ${sy} Q ${sx + 2} ${sy + 2} ${sx} ${sy + 12} Q ${sx - 2} ${sy + 2} ${sx - 12} ${sy} Q ${sx - 2} ${sy - 2} ${sx} ${sy - 12} Z`}
+        d={`M ${sx} ${sy - starR} Q ${sx + waist} ${sy - waist} ${sx + starR} ${sy} Q ${sx + waist} ${sy + waist} ${sx} ${sy + starR} Q ${sx - waist} ${sy + waist} ${sx - starR} ${sy} Q ${sx - waist} ${sy - waist} ${sx} ${sy - starR} Z`}
         fill="#ffffff"
         opacity={0.96}
       />
+      {boost > 0.05 && (
+        <g opacity={boost}>
+          <path
+            d={`M ${cx + outer * 66} ${cy + 54} L ${cx + outer * 68} ${cy + 64} L ${cx + outer * 78} ${cy + 66} L ${cx + outer * 68} ${cy + 68} L ${cx + outer * 66} ${cy + 78} L ${cx + outer * 64} ${cy + 68} L ${cx + outer * 54} ${cy + 66} L ${cx + outer * 64} ${cy + 64} Z`}
+            fill="#ffffff"
+            opacity={0.85}
+          />
+        </g>
+      )}
       <circle cx={cx - outer * 58} cy={cy - 10} r={4.5} fill="#ffffff" opacity={0.92} />
       <circle cx={cx + outer * 10} cy={cy + 24} r={5} fill="#ffffff" opacity={0.78} />
       <path

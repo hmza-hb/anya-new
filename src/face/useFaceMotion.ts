@@ -2,6 +2,8 @@ import { animate } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { Expression, Gaze } from '../domain/types';
 import { cloneShape, shapeFor, type EyeShape } from './expressions';
+import type { EmotionFrame } from './library/types';
+import { sampleEmotion } from './useEmotionAnimation';
 
 export type FaceMotionInput = {
   expression: Expression;
@@ -18,6 +20,7 @@ export type EyePose = {
 export type FacePose = {
   left: EyePose;
   right: EyePose;
+  emotion: EmotionFrame;
 };
 
 type Blink = {
@@ -33,6 +36,15 @@ const REST_GAZE: Gaze = { x: 0, y: 0 };
 
 function smooth(value: number): number {
   return value * value * (3 - 2 * value);
+}
+
+function withFrame(shape: EyeShape, frame: EmotionFrame): EyeShape {
+  return {
+    ...shape,
+    closedArc: frame.closedArc,
+    smileLift: frame.smileLift,
+    sparkle: frame.sparkle,
+  };
 }
 
 function blinkAmount(now: number, blink: Blink | null, eye: 'left' | 'right'): number {
@@ -57,21 +69,23 @@ export function useFaceMotion(input: FaceMotionInput): FacePose {
   const expression = input.estop ? 'sleepy' : input.expression;
   const targetGaze = input.estop ? { x: 0, y: 0.35 } : input.gaze;
   const reduced = useRef(false);
-  const leftShape = useRef<EyeShape>(cloneShape(shapeFor(expression, 'left')));
-  const rightShape = useRef<EyeShape>(cloneShape(shapeFor(expression, 'right')));
+  const initialFrame = sampleEmotion(expression, 0, false);
+  const leftShape = useRef<EyeShape>(withFrame(cloneShape(shapeFor(expression, 'left')), initialFrame));
+  const rightShape = useRef<EyeShape>(withFrame(cloneShape(shapeFor(expression, 'right')), initialFrame));
   const gaze = useRef<Gaze>({ ...targetGaze });
   const intro = useRef(0);
   const blink = useRef<Blink | null>(null);
   const nextBlinkAt = useRef(0);
-  const started = useRef(0);
+  const expressionSince = useRef(0);
   const [pose, setPose] = useState<FacePose>(() => ({
     left: { shape: leftShape.current, gaze: { ...REST_GAZE } },
     right: { shape: rightShape.current, gaze: { ...REST_GAZE } },
+    emotion: initialFrame,
   }));
 
   useEffect(() => {
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    started.current = performance.now();
+    expressionSince.current = performance.now();
     intro.current = 0;
     const introAnim = animate(0, 1, {
       duration: reduced.current ? 0.25 : 0.85,
@@ -84,6 +98,7 @@ export function useFaceMotion(input: FaceMotionInput): FacePose {
   }, []);
 
   useEffect(() => {
+    expressionSince.current = performance.now();
     const duration = reduced.current ? 0.16 : 0.48;
     const leftTarget = shapeFor(expression, 'left');
     const rightTarget = shapeFor(expression, 'right');
@@ -114,8 +129,13 @@ export function useFaceMotion(input: FaceMotionInput): FacePose {
   useEffect(() => {
     let frame = 0;
     const tick = (now: number) => {
+      const emotion = sampleEmotion(
+        expression,
+        now - expressionSince.current,
+        reduced.current || input.estop,
+      );
       const sleepy = expression === 'sleepy' || input.estop;
-      if (!blink.current && now >= nextBlinkAt.current && intro.current > 0.75) {
+      if (!blink.current && emotion.closedArc < 0.75 && now >= nextBlinkAt.current && intro.current > 0.75) {
         const double = !sleepy && Math.random() < 0.14;
         blink.current = {
           start: now,
@@ -159,11 +179,14 @@ export function useFaceMotion(input: FaceMotionInput): FacePose {
             (input.estop ? 0.45 : 1),
         );
         return {
-          shape: {
-            ...shape,
-            openness,
-            upperDroop: shape.upperDroop + Math.max(0, gaze.current.y) * 0.08,
-          },
+          shape: withFrame(
+            {
+              ...shape,
+              openness,
+              upperDroop: shape.upperDroop + Math.max(0, gaze.current.y) * 0.08,
+            },
+            emotion,
+          ),
           gaze: {
             x: gaze.current.x + microX + Math.sin(time * 1.3 + phase) * 0.01 * drift,
             y: gaze.current.y + microY,
@@ -174,6 +197,7 @@ export function useFaceMotion(input: FaceMotionInput): FacePose {
       setPose({
         left: project(leftShape.current, leftBlink, 0.4),
         right: project(rightShape.current, rightBlink, 1.7),
+        emotion,
       });
       frame = requestAnimationFrame(tick);
     };

@@ -7,6 +7,9 @@ export type EyeShape = {
   lowerRaise: number;
   innerDrop: number;
   pupil: number;
+  smileLift: number;
+  sparkle: number;
+  closedArc: number;
 };
 
 export type ExpressionPose = EyeShape & {
@@ -21,15 +24,21 @@ export const EXPRESSION_POSES: Record<Expression, ExpressionPose> = {
     lowerRaise: 0,
     innerDrop: 0,
     pupil: 1,
+    smileLift: 0,
+    sparkle: 0,
+    closedArc: 0,
     asymmetry: { left: 0, right: 0 },
   },
   happy: {
-    openness: 0.84,
-    outerLift: 0.18,
-    upperDroop: 0.08,
-    lowerRaise: 0.46,
-    innerDrop: -0.05,
+    openness: 0.92,
+    outerLift: 0.2,
+    upperDroop: 0,
+    lowerRaise: 0.52,
+    innerDrop: -0.04,
     pupil: 0.96,
+    smileLift: 1,
+    sparkle: 1,
+    closedArc: 0,
     asymmetry: { left: 0, right: 0 },
   },
   sad: {
@@ -39,6 +48,9 @@ export const EXPRESSION_POSES: Record<Expression, ExpressionPose> = {
     lowerRaise: 0,
     innerDrop: 0.3,
     pupil: 1.08,
+    smileLift: 0,
+    sparkle: 0,
+    closedArc: 0,
     asymmetry: { left: 0, right: 0 },
   },
   surprised: {
@@ -48,6 +60,9 @@ export const EXPRESSION_POSES: Record<Expression, ExpressionPose> = {
     lowerRaise: 0,
     innerDrop: 0,
     pupil: 0.72,
+    smileLift: 0,
+    sparkle: 0,
+    closedArc: 0,
     asymmetry: { left: 0, right: 0 },
   },
   sleepy: {
@@ -57,6 +72,9 @@ export const EXPRESSION_POSES: Record<Expression, ExpressionPose> = {
     lowerRaise: 0.3,
     innerDrop: 0.1,
     pupil: 1.05,
+    smileLift: 0,
+    sparkle: 0,
+    closedArc: 0,
     asymmetry: { left: 0, right: 0 },
   },
   curious: {
@@ -66,6 +84,9 @@ export const EXPRESSION_POSES: Record<Expression, ExpressionPose> = {
     lowerRaise: 0.04,
     innerDrop: -0.06,
     pupil: 1.12,
+    smileLift: 0,
+    sparkle: 0,
+    closedArc: 0,
     asymmetry: { left: 0.04, right: -0.02 },
   },
 };
@@ -80,6 +101,9 @@ export function shapeFor(expression: Expression, eye: 'left' | 'right'): EyeShap
     lowerRaise: pose.lowerRaise,
     innerDrop: pose.innerDrop,
     pupil: pose.pupil,
+    smileLift: pose.smileLift,
+    sparkle: pose.sparkle,
+    closedArc: pose.closedArc,
   };
 }
 

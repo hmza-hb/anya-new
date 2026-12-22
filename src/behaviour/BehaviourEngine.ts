@@ -2,6 +2,7 @@ import type { Action, PhysicalCommand } from '../actions/types';
 import { isPhysical, validateAction, validatePhysicalCommand } from '../actions/validate';
 import type { Activity, AppMode, Expression, Gaze } from '../domain/types';
 import type { AudioPlayer } from '../media/AudioPlayer';
+import { soundForEmotion } from '../face/library/registry';
 import { pickRandom } from '../media/registry';
 import { DEFAULT_BEHAVIOUR, inSleepWindow, type BehaviourConfig, type ScheduleEntry } from './config';
 import { PRIORITY, ResourceArbiter } from './priorities';
@@ -379,8 +380,10 @@ export class BehaviourEngine {
     }
     if (this.config.idleSounds && now >= this.next.sound) {
       this.next.sound = now + 28000 + this.random() * 36000;
-      const asset = pickRandom('cute', this.random, ['idle']);
-      if (asset) void this.playBehaviour(asset.id, PRIORITY.idle);
+      const assetId =
+        soundForEmotion(this.expression, this.random) ??
+        pickRandom('cute', this.random, ['idle'])?.id;
+      if (assetId) void this.playBehaviour(assetId, PRIORITY.idle);
     }
     if (now - this.lastInteraction >= this.config.attentionAfterMs && now >= this.next.attention) {
       this.next.attention = now + this.config.attentionAfterMs;
