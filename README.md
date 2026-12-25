@@ -43,6 +43,25 @@ Expressions are data-driven in `src/face/library/registry.ts` (`EMOTION_LIBRARY`
 
 Add your own licensed files under `public/media/` as listed in `ASSETS.md`. Missing files fall back to short Web Audio tones for cute sounds, greetings, laughter, and effects. No copyrighted media is included. User-provided files can also be served from Supabase Storage via entries in `music_library` / `sound_library`.
 
+## Synchronized song dance
+
+Place licensed MP3 files in `public/songs/`:
+
+| File | Song title |
+| --- | --- |
+| `try-again.mpeg` | Try Everything |
+| `bumblebee.mpeg` | Bumblebee |
+| `anya-waku.mpeg` | Anya Waku |
+
+A long press (0.8s) opens the only popup in the app — a plain list of these three song names. Selecting one plays that file from start to finish through a dedicated `Web Audio` `AudioBufferSourceNode` (`src/dance/SongPlayer.ts`), preloaded on startup so playback begins on the click gesture with no network or decode delay and never stops mid-song. Behaviour audio is ducked while the song plays, and estop / manual control interrupt it.
+
+`src/dance/` is an additive, song-only system that leaves the regular face (`src/face/`) and its emotion animations untouched:
+
+- `songs/tryEverything.ts` holds the section-by-section choreography and lyric cues for "Try Everything"; `songs/*Onsets.ts` hold vocal/rhythmic onsets detected from the actual audio files.
+- `choreography.ts` evaluates a smooth `DanceFrame` rAF-by-rAF: eyes opening from closed to wide, gaze and lyric-following mouth, rhythmic five-"Oh" bops on real vocal beats, expressive squints/closed-eye enjoyment, alternating tilts, wiggles, and the finishing upward lift. All head curves ease in and out with zero slope at their endpoints.
+- `danceGeometry.ts`, `DanceEye.tsx`, and `DanceFace.tsx` mirror the existing SVG eye geometry and proportions in a separate renderer shown only while a song is active.
+- `SongDirector.ts` publishes frames and streams smooth-acceleration neck commands (validated against the same physical limits) and handles estop/manual override. "Bumblebee" and "Anya Waku" use the same onset-driven reactive system.
+
 ## Installing on Android
 
 Anya is an installable PWA: `vite-plugin-pwa` generates `manifest.webmanifest` (fullscreen, landscape, 192/512 px icons including a maskable icon) and a Workbox service worker that precaches the app and local media. `src/main.tsx` registers the service worker with `registerSW({ immediate: true })`.
@@ -57,10 +76,10 @@ The face is the entire touch surface:
 | --- | --- |
 | Tap | Look at the touch point, react, first-tap greeting |
 | Double tap | Toggle voice conversation (OpenAI Realtime WebRTC) |
-| Press and hold (0.8s) | Emergency stop (clears on a short tap) |
+| Press and hold (0.8s) | Open the song picker (listed above) |
 | Swipe | Look toward the swipe direction |
 
-Keyboard accessibility: `Space`/`Enter` tap, `V` voice, `M` manual control, `D` dance, arrow keys look, `Escape` emergency stop.
+Keyboard accessibility: `Space`/`Enter` tap, `V` voice, `M` manual control, `D` dance, arrow keys look, `Escape` emergency stop (clears on a short tap); hardware estop is also honored over the ESP32 link.
 
 Fullscreen, landscape orientation lock, and screen wake lock are requested on first interaction where supported.
 
@@ -80,6 +99,7 @@ AI tool calls are parsed by `src/actions/parseTool.ts`, validated by `src/action
 src/
   app/        composition root, gestures, fullscreen/wake lock
   actions/    action types, validation, physical limits, tool parsing
+  dance/      song registry, onset-driven choreography, preloaded song player, separate dance SVG
   behaviour/  state engine, priorities/arbitration, dance routines, config
   config/     environment parsing and key safety
   domain/     shared expressions, activities, gaze types

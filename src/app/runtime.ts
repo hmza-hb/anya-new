@@ -2,6 +2,10 @@ import { validateAction, validatePhysicalCommand } from '../actions/validate';
 import { parseToolCall } from '../actions/parseTool';
 import { ResourceArbiter } from '../behaviour/priorities';
 import { BehaviourEngine, type FaceState } from '../behaviour/BehaviourEngine';
+import { SongDirector } from '../dance/SongDirector';
+import { SongPlayer } from '../dance/SongPlayer';
+import { songSummaries } from '../dance/songs/registry';
+import type { DanceFrame, SongSummary } from '../dance/types';
 import { env as defaultEnv, type AnyaEnv } from '../config/env';
 import type { Gaze } from '../domain/types';
 import { AudioPlayer } from '../media/AudioPlayer';
@@ -23,6 +27,11 @@ export type AnyaRuntime = {
   toggleConversation: () => Promise<void>;
   toggleManual: () => void;
   requestDance: (id?: string) => void;
+  songs: readonly SongSummary[];
+  unlockAudio: () => void;
+  onSong: (listener: (frame: DanceFrame | null) => void) => () => void;
+  startSong: (id: string) => boolean;
+  stopSong: () => void;
   flush: () => Promise<void>;
 };
 
@@ -42,9 +51,25 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
 
   audio.setRemoteFetcher(store.mediaFetcher());
 
+  const sendPhysical = (command: Parameters<typeof validatePhysicalCommand>[0]) => {
+    const safe = validatePhysicalCommand(command);
+    if (safe) esp32.send(safe);
+  };
+
   const faceListeners = new Set<(face: FaceState) => void>();
   const linkListeners = new Set<(link: RobotLink) => void>();
   const voiceListeners = new Set<(voice: VoiceStatus) => void>();
+  const songListeners = new Set<(frame: DanceFrame | null) => void>();
+  const songPlayer = new SongPlayer();
+  const songDirector = new SongDirector({
+    player: songPlayer,
+    arbiter,
+    audio,
+    sendPhysical,
+    onFrame: (frame) => {
+      for (const listener of songListeners) listener(frame);
+    },
+  });
 
   let face: FaceState = {
     expression: 'neutral',
@@ -60,17 +85,13 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
   let unsubscribeMessages: (() => void) | null = null;
   let started = false;
 
-  const sendPhysical = (command: Parameters<typeof validatePhysicalCommand>[0]) => {
-    const safe = validatePhysicalCommand(command);
-    if (safe) esp32.send(safe);
-  };
-
   const engine = new BehaviourEngine({
     arbiter,
     audio,
     sendPhysical,
     onFace: (next) => {
       face = next;
+      if (next.estop || next.activity === 'manual') songDirector.stop();
       for (const listener of faceListeners) listener(next);
     },
     onRemember: (content) => {
@@ -161,11 +182,15 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
       started = true;
       esp32.start();
       engine.start();
+      songDirector.preload();
       unsubscribeLink = esp32.onStatus((status) => {
         for (const listener of linkListeners) listener(status);
       });
       unsubscribeMessages = esp32.onMessage((message) => {
-        if (message.type === 'estop') engine.estop();
+        if (message.type === 'estop') {
+          songDirector.stop();
+          engine.estop();
+        }
         else if (message.type === 'clear_estop') engine.clearEstop();
         else if (message.type === 'manual') engine.setManual(message.enabled);
         else if (message.type === 'touch') {
@@ -185,6 +210,7 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
       if (!started) return;
       started = false;
       engine.stop();
+      songDirector.dispose();
       voice.close();
       esp32.stop();
       audio.dispose();
@@ -198,7 +224,9 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     },
     press(kind, gaze, durationMs = 0) {
       void audio.unlock();
+      songDirector.unlock();
       engine.pointer(kind, gaze, durationMs);
+      if (face.estop) songDirector.stop();
     },
     look(gaze) {
       void audio.unlock();
@@ -220,6 +248,22 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     requestDance(id) {
       if (face.estop || face.activity === 'manual') return;
       engine.requestDance(id ?? 'soft-sway', false);
+    },
+    songs: songSummaries(),
+    unlockAudio() {
+      void audio.unlock();
+      songDirector.unlock();
+    },
+    onSong(listener) {
+      songListeners.add(listener);
+      return () => songListeners.delete(listener);
+    },
+    startSong(id) {
+      if (face.estop) return false;
+      return songDirector.start(id);
+    },
+    stopSong() {
+      songDirector.stop();
     },
     flush() {
       return store.flush();

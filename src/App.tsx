@@ -3,20 +3,32 @@ import { createRuntime } from './app/runtime';
 import { acquireScreenWakeLock, enterImmersiveMode } from './app/fullscreen';
 import { gazeFromPoint, GestureTracker } from './app/touch';
 import type { FaceState } from './behaviour/BehaviourEngine';
+import { DanceFace } from './dance/DanceFace';
+import { SongPicker } from './dance/SongPicker';
+import type { DanceFrame } from './dance/types';
 import { AnyaFace } from './face/AnyaFace';
 
 const ARIA_LABEL =
-  'Anya. Tap to interact, double tap for voice, press and hold to emergency stop. ' +
+  'Anya. Tap to interact, double tap for voice, press and hold to choose a song. ' +
   'Arrow keys look around, V toggles voice, M toggles manual control, D dances, Escape stops.';
 
 export function App() {
   const runtime = useMemo(() => createRuntime(), []);
   const [face, setFace] = useState<FaceState>(runtime.face);
+  const [danceFrame, setDanceFrame] = useState<DanceFrame | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const immersive = useRef(false);
 
   const gestures = useMemo(
     () =>
       new GestureTracker((gesture, gaze, durationMs) => {
+        if (gesture === 'long-press') {
+          // Long press opens the song picker; emergency stop remains on Escape
+          // and on the hardware estop line.
+          runtime.press('up', gaze, 0);
+          setPickerOpen(true);
+          return;
+        }
         if (gesture === 'double-tap') {
           runtime.press('up', gaze, durationMs);
           void runtime.toggleConversation();
@@ -28,11 +40,13 @@ export function App() {
   );
 
   useEffect(() => {
-    const unsubscribe = runtime.onFace(setFace);
+    const unsubscribeFace = runtime.onFace(setFace);
+    const unsubscribeSong = runtime.onSong(setDanceFrame);
     const wake = acquireScreenWakeLock();
     runtime.start();
     return () => {
-      unsubscribe();
+      unsubscribeFace();
+      unsubscribeSong();
       gestures.dispose();
       runtime.stop();
       wake.release();
@@ -76,6 +90,7 @@ export function App() {
         return;
       case 'Escape':
         event.preventDefault();
+        setPickerOpen(false);
         runtime.press('up', { x: 0, y: 0 }, 900);
         return;
       case 'v':
@@ -122,13 +137,33 @@ export function App() {
       onPointerCancel={() => gestures.cancel()}
       onKeyDown={onKeyDown}
     >
-      <AnyaFace
-        expression={face.expression}
-        gaze={face.gaze}
-        speaking={face.speaking}
-        estop={face.estop}
-        activity={face.activity}
-      />
+      {danceFrame ? (
+        <DanceFace frame={danceFrame} />
+      ) : (
+        <AnyaFace
+          expression={face.expression}
+          gaze={face.gaze}
+          speaking={face.speaking}
+          estop={face.estop}
+          activity={face.activity}
+        />
+      )}
+      {pickerOpen && (
+        <SongPicker
+          songs={runtime.songs}
+          activeSongId={danceFrame?.songId ?? null}
+          onUnlock={runtime.unlockAudio}
+          onSelect={(id) => {
+            setPickerOpen(false);
+            runtime.startSong(id);
+          }}
+          onStop={() => {
+            setPickerOpen(false);
+            runtime.stopSong();
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

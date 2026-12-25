@@ -5,6 +5,7 @@ export const PRIORITY = {
   react: 30,
   performance: 40,
   conversation: 60,
+  song: 70,
   manual: 80,
   estop: 100,
 } as const;

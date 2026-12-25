@@ -42,11 +42,12 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webm,mp3,wav,ogg,m4a}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webm,mp3,mpeg,wav,ogg,m4a}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/media/'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/media/') || url.pathname.startsWith('/songs/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'anya-media',
