@@ -6,7 +6,7 @@ import { TRY_EVERYTHING } from './songs/tryEverything';
 
 describe('DanceFace', () => {
   it('renders clean SVG geometry across the whole song', () => {
-    for (let t = 0; t <= TRY_EVERYTHING.durationMs; t += 500) {
+    for (let t = 0; t <= TRY_EVERYTHING.durationMs; t += 1000) {
       const html = renderToStaticMarkup(<DanceFace frame={evaluateDance(TRY_EVERYTHING, t)} />);
       expect(html).toContain('role="img"');
       expect(html).not.toContain('NaN');

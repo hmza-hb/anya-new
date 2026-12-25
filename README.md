@@ -57,7 +57,7 @@ A long press (0.8s) opens the only popup in the app — a plain list of these th
 
 `src/dance/` is an additive, song-only system that leaves the regular face (`src/face/`) and its emotion animations untouched:
 
-- `songs/tryEverything.ts` holds the section-by-section choreography and lyric cues for "Try Everything"; `songs/*Onsets.ts` hold vocal/rhythmic onsets detected from the actual audio files.
+- `songs/tryEverything.ts`, `songs/bumblebee.ts`, and `songs/anyaWaku.ts` hold dedicated section-by-section choreography and lyric/action cues for each song; `songs/*Onsets.ts` hold vocal/rhythmic onsets detected from the actual audio files. `choreography.ts` picks the motion vocabulary per song style: 154 BPM hovering bops, wing wiggles, and darting tilts for "Bumblebee"; 120 BPM sparkling bounces, dreamy mid-song sway, and an explosive final chorus for "Anya Waku".
 - `choreography.ts` evaluates a smooth `DanceFrame` rAF-by-rAF: eyes opening from closed to wide, gaze and lyric-following mouth, rhythmic five-"Oh" bops on real vocal beats, expressive squints/closed-eye enjoyment, alternating tilts, wiggles, and the finishing upward lift. All head curves ease in and out with zero slope at their endpoints.
 - `danceGeometry.ts`, `DanceEye.tsx`, and `DanceFace.tsx` mirror the existing SVG eye geometry and proportions in a separate renderer shown only while a song is active.
 - `SongDirector.ts` publishes frames and streams smooth-acceleration neck commands (validated against the same physical limits) and handles estop/manual override. "Bumblebee" and "Anya Waku" use the same onset-driven reactive system.

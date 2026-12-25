@@ -2,6 +2,8 @@ import type { Onset } from './songs/tryEverythingOnsets';
 
 export type { Onset };
 
+export type SongStyle = 'try-everything' | 'bumblebee' | 'anya-waku';
+
 export type SongMood =
   | 'intro'
   | 'oh'
@@ -52,6 +54,7 @@ export type SongDefinition = {
   src: string;
   durationMs: number;
   bpm: number;
+  style: SongStyle;
   choreographed: boolean;
   onsets: readonly Onset[];
   sections: readonly SongSection[];

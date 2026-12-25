@@ -105,3 +105,62 @@ describe('Try Everything choreography', () => {
     expect(finish.mouth.open).toBeGreaterThan(0.8);
   });
 });
+
+describe.each([
+  'try-again',
+  'bumblebee',
+  'anya-waku',
+] as const)('%s onset-locked choreography', (id) => {
+  const entry = getSong(id)!;
+
+  it('anchors every beat action to a detected onset and spans the full file', () => {
+    const actions = buildBeatActions(entry);
+    expect(actions.length).toBe(entry.onsets.length);
+    expect(actions.map((action) => action.atMs)).toEqual(entry.onsets.map(([t]) => t * 1000));
+    expect(entry.sections[0]?.startMs).toBe(0);
+    expect(entry.sections[entry.sections.length - 1]?.endMs).toBe(entry.durationMs);
+    expect(entry.cues.every((cue) => cue.atMs >= 0 && cue.atMs < entry.durationMs)).toBe(true);
+  });
+
+  it('moves smoothly at 10 ms steps and stays inside physical limits', () => {
+    let previous = evaluateDance(entry, 0);
+    for (let t = 10; t <= entry.durationMs; t += 10) {
+      const next = evaluateDance(entry, t, 1);
+      expect(Math.abs(next.head.translateY - previous.head.translateY)).toBeLessThan(6);
+      expect(Math.abs(next.head.rotate - previous.head.rotate)).toBeLessThan(4);
+      expect(Math.abs(next.eyes.closedArc - previous.eyes.closedArc)).toBeLessThan(0.5);
+      expect(Math.abs(next.head.yaw)).toBeLessThanOrEqual(18);
+      expect(next.head.pitch).toBeGreaterThanOrEqual(-18);
+      expect(next.head.pitch).toBeLessThanOrEqual(20);
+      expect(Math.abs(next.head.translateY)).toBeLessThanOrEqual(28);
+      previous = next;
+    }
+  });
+
+  it('reacts with a head movement on strong onsets and varies across the song', () => {
+    const strong = entry.onsets.filter(([, strength]) => strength >= 1).map(([t]) => t * 1000);
+    expect(strong.length).toBeGreaterThan(5);
+    const moved = strong.filter((atMs) => {
+      const before = evaluateDance(entry, Math.max(0, atMs - 200), 1);
+      const onBeat = evaluateDance(entry, atMs + 140, 1);
+      return (
+        Math.abs(onBeat.head.translateY - before.head.translateY) > 1 ||
+        Math.abs(onBeat.head.rotate - before.head.rotate) > 0.5
+      );
+    });
+    expect(moved.length / strong.length).toBeGreaterThan(0.7);
+
+    const signatures = new Set(
+      [0.1, 0.25, 0.4, 0.6, 0.8, 0.95].map((fraction) => {
+        const frame = evaluateDance(entry, entry.durationMs * fraction, 1);
+        return [
+          frame.head.translateY.toFixed(1),
+          frame.head.rotate.toFixed(1),
+          frame.eyes.openness.toFixed(2),
+          frame.mouth.open.toFixed(2),
+        ].join(':');
+      }),
+    );
+    expect(signatures.size).toBeGreaterThanOrEqual(5);
+  });
+});

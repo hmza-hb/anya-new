@@ -8,6 +8,7 @@ export const TRY_EVERYTHING: SongDefinition = {
   src: '/songs/try-again.mpeg',
   durationMs: 97_927,
   bpm: 115.65,
+  style: 'try-everything',
   choreographed: true,
   onsets: TRY_EVERYTHING_ONSETS,
   sections: [

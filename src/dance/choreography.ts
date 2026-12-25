@@ -55,7 +55,60 @@ export function buildBeatActions(song: SongDefinition): readonly BeatAction[] {
     let eyePulse: EyeMode | null = null;
     let mouthPulse = 0;
 
-    if (section.mood === 'intro') {
+    if (song.style === 'bumblebee') {
+      // Fast 154 BPM buzzing: hovering bops, quick wing wiggles and darting tilts.
+      const beat = index % 4;
+      if (section.mood === 'break' || section.mood === 'verse') {
+        head = beat === 0 ? 'bop' : beat === 1 ? 'tilt-left' : beat === 2 ? 'bop' : 'tilt-right';
+        eyePulse = beat === 3 && v > 0.45 ? 'curious' : beat === 1 && v > 0.6 ? 'squint' : null;
+        mouthPulse = strength > 0.6 ? clamp(0.28 + strength * 0.25, 0.25, 0.6) : 0.12;
+      } else {
+        head =
+          strength > 1.05 && beat === 0
+            ? 'spring'
+            : beat === 1
+              ? 'tilt-left'
+              : beat === 2
+                ? v > 0.55
+                  ? 'wiggle'
+                  : 'bop'
+                : beat === 3
+                  ? 'tilt-right'
+                  : 'bop';
+        eyePulse = index % 7 === 0 ? 'closed' : index % 5 === 2 ? 'squint' : 'wide';
+        mouthPulse = strength > 0.75 ? clamp(0.5 + strength * 0.32, 0.4, 0.95) : 0.2;
+      }
+    } else if (song.style === 'anya-waku') {
+      // 120 BPM anime sparkle: smooth bounces, playful tilts, dreamy mids,
+      // and an explosive final chorus.
+      const beat = index % 4;
+      if (section.mood === 'verse' || section.mood === 'break') {
+        head = beat === 0 ? 'bop' : beat === 1 ? 'sway-left' : beat === 2 ? 'bop' : 'sway-right';
+        eyePulse = index % 6 === 3 ? 'closed' : index % 5 === 1 ? 'curious' : 'happy';
+        mouthPulse = strength > 0.7 ? clamp(0.25 + strength * 0.24, 0.2, 0.6) : 0.1;
+      } else if (section.mood === 'chorus' || section.mood === 'finale') {
+        head =
+          beat === 0
+            ? 'bop'
+            : beat === 1
+              ? v > 0.5
+                ? 'tilt-left'
+                : 'spring'
+              : beat === 2
+                ? strength > 1.1
+                  ? 'spring'
+                  : 'bop'
+                : v > 0.45
+                  ? 'wiggle'
+                  : 'tilt-right';
+        eyePulse = index % 6 === 0 ? 'closed' : index % 7 === 3 ? 'squint' : 'wide';
+        mouthPulse = strength > 0.8 ? clamp(0.55 + strength * 0.25, 0.45, 0.95) : 0.25;
+      } else {
+        head = beat === 1 ? 'tilt-right' : beat === 3 ? 'tilt-left' : 'bop';
+        eyePulse = index % 5 === 2 ? 'squint' : 'excited';
+        mouthPulse = strength > 0.65 ? clamp(0.4 + strength * 0.25, 0.35, 0.85) : 0.18;
+      }
+    } else if (section.mood === 'intro') {
       head = index % 4 === 3 ? 'tilt-right' : 'bop';
       mouthPulse = strength > 0.7 ? 0.35 : 0;
     } else if (section.mood === 'oh' || section.mood === 'break' || section.mood === 'finale') {
