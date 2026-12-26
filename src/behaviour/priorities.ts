@@ -3,6 +3,7 @@ export const PRIORITY = {
   idle: 10,
   scheduled: 20,
   react: 30,
+  anticipation: 35,
   performance: 40,
   conversation: 60,
   song: 70,

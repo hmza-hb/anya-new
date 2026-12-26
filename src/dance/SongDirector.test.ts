@@ -20,6 +20,7 @@ function setup() {
     play: vi.fn(() => true),
     stop: vi.fn(),
     timeMs: 0,
+    durationMs: 0,
     energy: 0,
   } as unknown as SongPlayer & { play: ReturnType<typeof vi.fn>; timeMs: number };
   const audio = { stopOwner: vi.fn(), duck: vi.fn() };

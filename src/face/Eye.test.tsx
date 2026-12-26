@@ -41,7 +41,7 @@ describe('happy eye rendering', () => {
     expect(html).toContain('role="img"');
     expect(html).toContain('eye-left-open');
     expect(html).toContain('eye-right-open');
-    expect(html).toContain('M 478 416 Q 500 424 522 416');
+    expect(html).toContain('M 473 414 Q 500 424 527 414');
     expect(html).toContain('#ff9eb2');
     expect(html).not.toContain('<button');
   });

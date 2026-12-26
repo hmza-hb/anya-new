@@ -23,4 +23,20 @@ describe('ESP32 protocol', () => {
     expect(parseInbound('not json')).toBeNull();
     expect(parseInbound('x'.repeat(5000))).toBeNull();
   });
+
+  it('validates optional proximity and sighting sensor messages', () => {
+    expect(parseInbound('{"type":"proximity","distanceCm":65}')).toEqual({
+      type: 'proximity',
+      distanceCm: 65,
+    });
+    expect(parseInbound('{"type":"sighting","x":-0.4,"y":0.2,"distanceCm":90}')).toEqual({
+      type: 'sighting',
+      x: -0.4,
+      y: 0.2,
+      distanceCm: 90,
+    });
+    expect(parseInbound('{"type":"proximity","distanceCm":-5}')).toBeNull();
+    expect(parseInbound('{"type":"sighting","x":2,"y":0}')).toBeNull();
+    expect(parseInbound('{"type":"sighting","x":"0.2","y":0}')).toBeNull();
+  });
 });

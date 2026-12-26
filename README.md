@@ -4,7 +4,7 @@ Anya is the face and control platform for a physical companion robot. It runs as
 
 ## Stack
 
-React 19, TypeScript (strict), Vite, Tailwind CSS 4, Framer Motion, PWA (`vite-plugin-pwa`), Web Audio API, WebRTC (OpenAI Realtime), WebSocket (ESP32), Supabase (Postgres, Auth, Storage, Realtime).
+React 19, TypeScript (strict), Vite, Tailwind CSS 4, Framer Motion, PWA (`vite-plugin-pwa`), Web Audio API, WebRTC (OpenAI Realtime), WebSocket (ESP32), on-device camera vision (MediaPipe Tasks Vision / WebAssembly), Supabase (Postgres, Auth, Storage, Realtime).
 
 ## Quick start
 
@@ -14,7 +14,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The app boots offline with local behaviour, SVG eyes, and procedural audio fallbacks. Environment variables are optional until you connect Supabase, ESP32, or OpenAI voice.
+The app boots offline with local behaviour, SVG eyes, on-device camera perception, and procedural audio fallbacks. Environment variables are optional until you connect Supabase, ESP32, or OpenAI voice. Camera models live in `public/models/` and are cached by the service worker after first use; frames are processed locally and never leave the device.
 
 ```bash
 npm run typecheck
@@ -83,6 +83,15 @@ Keyboard accessibility: `Space`/`Enter` tap, `V` voice, `M` manual control, `D` 
 
 Fullscreen, landscape orientation lock, and screen wake lock are requested on first interaction where supported.
 
+## Camera perception and anticipation
+
+`src/perception/VisionTracker.ts` runs a hidden selfie camera through MediaPipe Face Detector and Hand Landmarker in WebAssembly at ~18 fps. No video is rendered or uploaded; if camera permission is denied or the device has no camera, everything else continues normally.
+
+- **Eye tracking:** an extended index finger (or raised open palm) steers Anya's eyeballs toward the fingertip and the direction it points; otherwise her eyes follow the closest face. `src/perception/pointing.ts` extracts pointing gestures from hand landmarks, and `src/perception/geometry.ts` maps image coordinates to gaze.
+- **Anticipation:** when someone appears or approaches (growing face box or falling ESP32 distance), `src/perception/anticipation.ts` locks the eyes onto them first and only starts turning the head after `headDelayMs` (320 ms), with smooth ease-in/ease-out head motion and a brief hold before recentering if detection drops. The approaching person wakes Anya and makes her look curious. Idle gaze wandering is suspended while she is tracking someone.
+- **Hardware sensors:** an ESP32 with a ToF/ultrasonic or external vision sensor can send `{"type":"proximity","distanceCm":...}` or `{"type":"sighting","x":...,"y":...,"distanceCm":...}` (see `src/robot/protocol.ts`). Both feed the same anticipation controller.
+- **Priorities:** anticipation motion uses `PRIORITY.anticipation` (35), below conversation, songs, manual control, and estop, so those always win.
+
 ## Modes and behaviour
 
 `character` is the default mode. `conversation` starts when voice is live; `performance` starts during a dance routine. `src/behaviour/BehaviourEngine.ts` drives idle blinking, gaze, expressions, cute sounds, attention-seeking, sleep windows, scheduled activities, and autonomous dances. `ResourceArbiter` prevents overlapping audio or motion owners; manual control and emergency stop always take priority.
@@ -105,6 +114,7 @@ src/
   domain/     shared expressions, activities, gaze types
   face/       reusable SVG eye geometry, expressions, emotion/animation/sound library, motion hook
   media/      asset registry, Web Audio player, procedural fallbacks
+  perception/ hidden camera vision, pointing detection, eyes-first anticipation
   robot/      ESP32 WebSocket client and protocol frames
   supabase/   typed client, local cache, store, RLS schema (../supabase/schema.sql)
   voice/      WebRTC Realtime client, VAD, tools, prompt, ephemeral tokens

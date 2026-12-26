@@ -4,6 +4,7 @@ import type { Activity, AppMode, Expression, Gaze } from '../domain/types';
 import type { AudioPlayer } from '../media/AudioPlayer';
 import { soundForEmotion } from '../face/library/registry';
 import { pickRandom } from '../media/registry';
+import type { AnticipationOutput } from '../perception/types';
 import { DEFAULT_BEHAVIOUR, inSleepWindow, type BehaviourConfig, type ScheduleEntry } from './config';
 import { PRIORITY, ResourceArbiter } from './priorities';
 import { getRoutine } from './routines';
@@ -65,6 +66,7 @@ export class BehaviourEngine {
   private timer: ReturnType<typeof setInterval> | null = null;
   private motionReleases = new Map<string, ReturnType<typeof setTimeout>>();
   private lastPublished: FaceState | null = null;
+  private lastPerceptionAtMs = Number.NEGATIVE_INFINITY;
   private next = { look: 0, expression: 0, sound: 0, attention: 0, dance: 0 };
   private readonly random: () => number;
   private readonly clock: () => number;
@@ -141,6 +143,41 @@ export class BehaviourEngine {
       this.maybeGreet();
     }
     this.publish();
+  }
+
+  /**
+   * Eyes-first, head-second reaction to human perception. observations arrive
+   * continuously, so this only publishes when the gaze actually moves.
+   */
+  perception(output: AnticipationOutput, now = this.clock()): void {
+    if (this.estopped || this.manual || this.voice !== 'off' || this.dance) return;
+    if (output.approaching || output.closeness >= 0.55) {
+      // Someone coming close wakes Anya and holds off the idle sleep timer.
+      this.lastInteraction = now;
+      if (this.activity === 'sleeping') {
+        this.activity = 'idle';
+        this.mode = 'character';
+      }
+    }
+    if (this.isAsleep(now)) return;
+    if (this.activity === 'reacting' && now < this.holdUntil) return;
+    this.lastPerceptionAtMs = now;
+
+    if (output.gaze) {
+      this.gaze = output.gaze;
+      if (output.approaching) {
+        this.expression = 'curious';
+        this.holdUntil = now + 900;
+      }
+      this.publish();
+    }
+    if (output.neck && this.config.allowAutonomousNeck) {
+      const taken = this.deps.arbiter.acquire('motion', 'anticipation', PRIORITY.anticipation);
+      if (taken.ok) {
+        this.dispatchPhysical({ type: 'neck', ...output.neck });
+        this.scheduleMotionRelease('anticipation', output.neck.ms + 140);
+      }
+    }
   }
 
   setVoice(phase: VoicePhase, now = this.clock()): void {
@@ -333,10 +370,7 @@ export class BehaviourEngine {
     }
 
     const date = new Date(now);
-    const asleep =
-      inSleepWindow(date, this.config.sleepStart, this.config.sleepEnd) ||
-      now - this.lastInteraction >= this.config.sleepAfterMs;
-    if (asleep && !this.manual) {
+    if (this.isAsleep(now) && !this.manual) {
       this.mode = 'character';
       this.activity = 'sleeping';
       this.expression = 'sleepy';
@@ -363,9 +397,18 @@ export class BehaviourEngine {
     this.publish();
   }
 
+  private isAsleep(now: number): boolean {
+    const date = new Date(now);
+    return (
+      inSleepWindow(date, this.config.sleepStart, this.config.sleepEnd) ||
+      now - this.lastInteraction >= this.config.sleepAfterMs
+    );
+  }
+
   private runIdle(now: number): void {
     if (this.config.expressiveness <= 0) return;
-    if (now >= this.next.look) {
+    const tracking = now - this.lastPerceptionAtMs < 1500;
+    if (now >= this.next.look && !tracking) {
       const choice = GAZES[Math.floor(this.random() * GAZES.length)] ?? { x: 0, y: 0 };
       this.gaze = choice;
       this.next.look = now + 4000 + this.random() * 5000;
@@ -385,7 +428,7 @@ export class BehaviourEngine {
         pickRandom('cute', this.random, ['idle'])?.id;
       if (assetId) void this.playBehaviour(assetId, PRIORITY.idle);
     }
-    if (now - this.lastInteraction >= this.config.attentionAfterMs && now >= this.next.attention) {
+    if (!tracking && now - this.lastInteraction >= this.config.attentionAfterMs && now >= this.next.attention) {
       this.next.attention = now + this.config.attentionAfterMs;
       this.expression = 'curious';
       this.gaze = { x: 0, y: -0.08 };
@@ -547,12 +590,13 @@ export class BehaviourEngine {
   }
 
   private scheduleMotionRelease(owner: string, ms: number): void {
-    const key = `${owner}:${this.clock()}:${ms}`;
+    const existing = this.motionReleases.get(owner);
+    if (existing) clearTimeout(existing);
     const timer = setTimeout(() => {
-      this.motionReleases.delete(key);
+      if (this.motionReleases.get(owner) === timer) this.motionReleases.delete(owner);
       this.deps.arbiter.release('motion', owner);
     }, ms);
-    this.motionReleases.set(key, timer);
+    this.motionReleases.set(owner, timer);
   }
 
   private publish(): void {

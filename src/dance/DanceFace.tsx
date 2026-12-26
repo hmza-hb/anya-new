@@ -43,15 +43,15 @@ export function DanceFace({ frame }: { frame: DanceFrame }) {
           <DanceEye side="right" frame={frame} />
         </g>
         <circle cx="500" cy="396" r="3.2" fill="#e39aa6" />
-        <g transform={`translate(0 416) scale(1 ${mouthScale.toFixed(3)}) translate(0 -416)`}>
+        <g transform={`translate(0 414) scale(1 ${mouthScale.toFixed(3)}) translate(0 -414)`}>
           <path
-            d="M 478 416 Q 500 424 522 416 Q 519 448 500 450 Q 481 448 478 416 Z"
+            d="M 473 414 Q 500 424 527 414 Q 523 450 500 457 Q 477 450 473 414 Z"
             fill="#c94d6a"
             stroke="#a63853"
             strokeWidth={2}
             strokeLinejoin="round"
           />
-          <path d="M 486 438 Q 500 430 514 438 Q 508 448 500 448 Q 492 448 486 438 Z" fill="#ff9eb2" />
+          <path d="M 482 441 Q 500 430 518 441 Q 511 454 500 455 Q 489 454 482 441 Z" fill="#ff9eb2" />
         </g>
       </g>
     </svg>

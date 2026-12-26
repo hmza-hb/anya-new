@@ -37,7 +37,7 @@ function Mouth({
 }) {
   const style = getEmotion(expression).mouth;
   if (estop) {
-    return <path d="M 490 426 L 510 426" fill="none" stroke="#c85d76" strokeWidth={3.2} strokeLinecap="round" />;
+    return <path d="M 488 426 L 512 426" fill="none" stroke="#c85d76" strokeWidth={3.2} strokeLinecap="round" />;
   }
   if (speaking) {
     const boost = style === 'open-happy' ? frame.mouthOpen : 0;
@@ -45,8 +45,8 @@ function Mouth({
       <ellipse
         cx="500"
         cy="426"
-        rx={9 + boost * 2}
-        ry={7 + boost * 3}
+        rx={11 + boost * 2.5}
+        ry={9 + boost * 3.5}
         fill="#d96a82"
         stroke="#b84963"
         strokeWidth={2}
@@ -57,29 +57,29 @@ function Mouth({
     const open = clamp(frame.mouthOpen, 0.15, 1);
     const scaleY = 0.35 + open * 0.65;
     return (
-      <g transform={`translate(0 416) scale(1 ${scaleY.toFixed(3)}) translate(0 -416)`}>
+      <g transform={`translate(0 414) scale(1 ${scaleY.toFixed(3)}) translate(0 -414)`}>
         <path
-          d="M 478 416 Q 500 424 522 416 Q 519 448 500 450 Q 481 448 478 416 Z"
+          d="M 473 414 Q 500 424 527 414 Q 523 450 500 457 Q 477 450 473 414 Z"
           fill="#c94d6a"
           stroke="#a63853"
           strokeWidth={2}
           strokeLinejoin="round"
         />
         <path
-          d="M 486 438 Q 500 430 514 438 Q 508 448 500 448 Q 492 448 486 438 Z"
+          d="M 482 441 Q 500 430 518 441 Q 511 454 500 455 Q 489 454 482 441 Z"
           fill="#ff9eb2"
         />
       </g>
     );
   }
   if (style === 'round') {
-    return <ellipse cx="500" cy="426" rx="7" ry="9" fill="#d96a82" stroke="#b84963" strokeWidth={2} />;
+    return <ellipse cx="500" cy="426" rx="9" ry="11" fill="#d96a82" stroke="#b84963" strokeWidth={2} />;
   }
   if (style === 'soft-line') {
     const sad = expression === 'sad';
     return (
       <path
-        d={sad ? 'M 486 432 Q 500 418 514 432' : 'M 492 426 Q 500 430 508 426'}
+        d={sad ? 'M 482 433 Q 500 415 518 433' : 'M 490 426 Q 500 431 510 426'}
         fill="none"
         stroke="#c85d76"
         strokeWidth={3.2}
@@ -87,7 +87,7 @@ function Mouth({
       />
     );
   }
-  return <path d="M 486 422 Q 500 432 514 422" fill="none" stroke="#c85d76" strokeWidth={3.2} strokeLinecap="round" />;
+  return <path d="M 483 422 Q 500 434 517 422" fill="none" stroke="#c85d76" strokeWidth={3.2} strokeLinecap="round" />;
 }
 
 export function AnyaFace({ expression, gaze, speaking, estop, activity }: AnyaFaceProps) {

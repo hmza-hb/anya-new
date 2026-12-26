@@ -16,11 +16,15 @@ type SongDirectorDeps = {
 };
 
 const NECK_INTERVAL_MS = 125;
+const END_TOLERANCE_MS = 8;
 
 export class SongDirector {
   private active: SongDefinition | null = null;
   private actions: readonly BeatAction[] = [];
   private raf = 0;
+  private generation = 0;
+  private publishing = false;
+  private endTimer: ReturnType<typeof setTimeout> | null = null;
   private lastNeckAt = 0;
   private readonly unsubscribeEnded: () => void;
 
@@ -50,31 +54,42 @@ export class SongDirector {
     this.deps.audio.duck(0.22);
     this.active = song;
     this.actions = buildBeatActions(song);
+    const token = ++this.generation;
     // Synchronous start from the preloaded AudioBuffer on the click gesture.
     if (this.deps.player.play(song)) {
-      this.begin(song);
+      this.begin(song, token);
     } else {
       // Very early press before preload finished: wait for decode so the
       // animation clock and audio clock always start together.
       void this.deps.player.whenReady(song).then(() => {
-        if (this.active !== song) return;
-        if (this.deps.player.play(song)) this.begin(song);
+        if (this.active !== song || token !== this.generation) return;
+        if (this.deps.player.play(song)) this.begin(song, token);
         else this.stop();
       });
     }
     return true;
   }
 
-  private begin(song: SongDefinition): void {
+  private begin(song: SongDefinition, token: number): void {
+    this.publishing = true;
     this.deps.onFrame(evaluateDance(song, 0, 0, this.actions));
     this.lastNeckAt = 0;
-    this.tick(performance.now());
+    this.tick(performance.now(), token);
+    // Failsafe for browsers that throttle rAF or omit AudioBufferSourceNode.onended.
+    this.endTimer = setTimeout(() => {
+      if (this.active === song && token === this.generation) this.stop();
+    }, song.durationMs + 1500);
   }
 
   stop(): void {
-    const wasActive = this.active;
+    this.generation += 1;
+    const wasPublishing = this.publishing;
+    const wasActive = this.active !== null;
+    this.publishing = false;
     this.active = null;
     this.actions = [];
+    if (this.endTimer) clearTimeout(this.endTimer);
+    this.endTimer = null;
     if (this.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.deps.player.stop();
@@ -83,6 +98,10 @@ export class SongDirector {
       this.deps.audio.duck(1);
       const neutral = validatePhysicalCommand({ type: 'neck', yaw: 0, pitch: 0, ms: 400 });
       if (neutral) this.deps.sendPhysical(neutral);
+    }
+    if (wasPublishing) {
+      // Always hand the face back to the normal renderer, even if the audio
+      // ended through a path that did not run tick().
       this.deps.onFrame(null);
     }
   }
@@ -92,10 +111,11 @@ export class SongDirector {
     this.unsubscribeEnded();
   }
 
-  private tick = (now: number): void => {
+  private tick = (now: number, token: number): void => {
     const song = this.active;
-    if (!song) return;
-    const timeMs = Math.min(song.durationMs, this.deps.player.timeMs);
+    if (!song || token !== this.generation) return;
+    const endMs = Math.min(song.durationMs, this.deps.player.durationMs || song.durationMs);
+    const timeMs = Math.min(endMs, this.deps.player.timeMs);
     const frame = evaluateDance(song, timeMs, this.deps.player.energy, this.actions);
     this.deps.onFrame(frame);
     if (now - this.lastNeckAt >= NECK_INTERVAL_MS) {
@@ -108,12 +128,12 @@ export class SongDirector {
       });
       if (command) this.deps.sendPhysical(command);
     }
-    if (timeMs >= song.durationMs) {
+    if (timeMs >= endMs - END_TOLERANCE_MS) {
       this.stop();
       return;
     }
     if (typeof requestAnimationFrame === 'function') {
-      this.raf = requestAnimationFrame(this.tick);
+      this.raf = requestAnimationFrame((next) => this.tick(next, token));
     }
   };
 }

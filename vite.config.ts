@@ -47,6 +47,17 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
+            urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anya-models',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+          {
             urlPattern: ({ url }) => url.pathname.startsWith('/media/') || url.pathname.startsWith('/songs/'),
             handler: 'CacheFirst',
             options: {

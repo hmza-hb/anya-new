@@ -16,8 +16,9 @@ describe('DanceFace', () => {
     }
   });
 
-  it('shows the closed happy arcs at the opening', () => {
+  it('shows the closed happy arcs at the opening and the enlarged singing mouth', () => {
     const html = renderToStaticMarkup(<DanceFace frame={evaluateDance(TRY_EVERYTHING, 0)} />);
     expect(html).toContain('stroke-width="16"');
+    expect(html).toContain('M 473 414 Q 500 424 527 414');
   });
 });

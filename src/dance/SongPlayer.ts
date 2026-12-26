@@ -119,9 +119,18 @@ export class SongPlayer {
     return true;
   }
 
+  // The decoded AudioBuffer is the source of truth for when playback ends;
+  // container metadata can differ by tens of milliseconds from decoded PCM.
+  get durationMs(): number {
+    const buffer = this.activeId ? this.buffers.get(this.activeId) : undefined;
+    return buffer ? buffer.duration * 1000 : 0;
+  }
+
   get timeMs(): number {
     if (!this.context || !this.activeId) return 0;
-    return Math.max(0, (this.context.currentTime - this.startedAt) * 1000);
+    const elapsed = Math.max(0, (this.context.currentTime - this.startedAt) * 1000);
+    const duration = this.durationMs;
+    return duration > 0 ? Math.min(elapsed, duration) : elapsed;
   }
 
   get energy(): number {

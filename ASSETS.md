@@ -31,3 +31,15 @@ Long-press the face to open the song picker. It reads the three files in `public
 | Anya Waku | `public/songs/anya-waku.mpeg` | 1:06.6 |
 
 These are separate from `public/media/` and are preloaded into `AudioBuffer`s at startup for zero-latency, uninterrupted playback. Each song has its own detected vocal/beat onsets in `src/dance/songs/*Onsets.ts` and full section-by-section choreography in `src/dance/songs/tryEverything.ts`, `bumblebee.ts`, and `anyaWaku.ts`. If you replace a file, regenerate its onsets and update the matching cue timings.
+
+## Vision models
+
+On-device eye tracking and anticipation use local MediaPipe models bundled under `public/models/` (no API keys, no cloud calls):
+
+| File | Purpose |
+| --- | --- |
+| `public/models/face_detector.tflite` | BlazeFace short-range face detection (person tracking, approach) |
+| `public/models/hand_landmarker.task` | Hand landmarks for pointing finger / open palm detection |
+| `public/models/wasm/vision_wasm_internal.js`, `vision_wasm_internal.wasm` | MediaPipe Tasks Vision WebAssembly runtime |
+
+The service worker caches these on first use under the `anya-models` cache so perception keeps working offline after the first load.

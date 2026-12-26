@@ -9,6 +9,9 @@ import type { DanceFrame, SongSummary } from '../dance/types';
 import { env as defaultEnv, type AnyaEnv } from '../config/env';
 import type { Gaze } from '../domain/types';
 import { AudioPlayer } from '../media/AudioPlayer';
+import { AnticipationController } from '../perception/anticipation';
+import { VisionTracker, type VisionStatus } from '../perception/VisionTracker';
+import type { PerceptionObservation } from '../perception/types';
 import { Esp32Client, type RobotLink } from '../robot/Esp32Client';
 import { createSupabase } from '../supabase/client';
 import { AnyaStore, type PersistedState } from '../supabase/store';
@@ -22,6 +25,7 @@ export type AnyaRuntime = {
   onFace: (listener: (face: FaceState) => void) => () => void;
   onLink: (listener: (link: RobotLink) => void) => () => void;
   onVoice: (listener: (voice: VoiceStatus) => void) => () => void;
+  onVision: (listener: (status: VisionStatus) => void) => () => void;
   press: (kind: 'down' | 'up', gaze: Gaze, durationMs?: number) => void;
   look: (gaze: Gaze) => void;
   toggleConversation: () => Promise<void>;
@@ -59,6 +63,7 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
   const faceListeners = new Set<(face: FaceState) => void>();
   const linkListeners = new Set<(link: RobotLink) => void>();
   const voiceListeners = new Set<(voice: VoiceStatus) => void>();
+  const visionListeners = new Set<(status: VisionStatus) => void>();
   const songListeners = new Set<(frame: DanceFrame | null) => void>();
   const songPlayer = new SongPlayer();
   const songDirector = new SongDirector({
@@ -97,6 +102,14 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     onRemember: (content) => {
       store.remember(content);
     },
+  });
+
+  const anticipation = new AnticipationController();
+  const observe = (observation: PerceptionObservation): void => {
+    engine.perception(anticipation.update(observation));
+  };
+  const vision = new VisionTracker(observe, (status) => {
+    for (const listener of visionListeners) listener(status);
   });
 
   const instructions = () =>
@@ -158,6 +171,14 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     void store.flush();
   };
 
+  let visionPrompted = false;
+  const startVision = (): void => {
+    if (visionPrompted) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    visionPrompted = true;
+    void vision.start();
+  };
+
   return {
     get face() {
       return face;
@@ -177,12 +198,18 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
       listener(voiceStatus);
       return () => voiceListeners.delete(listener);
     },
+    onVision(listener) {
+      visionListeners.add(listener);
+      listener(vision.currentStatus);
+      return () => visionListeners.delete(listener);
+    },
     start() {
       if (started) return;
       started = true;
       esp32.start();
       engine.start();
       songDirector.preload();
+      startVision();
       unsubscribeLink = esp32.onStatus((status) => {
         for (const listener of linkListeners) listener(status);
       });
@@ -196,6 +223,26 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
         else if (message.type === 'touch') {
           engine.pointer('down', { x: 0, y: 0 }, 0);
           engine.pointer('up', { x: 0, y: 0 }, 120);
+        }
+        else if (message.type === 'proximity') {
+          observe({ atMs: performance.now(), person: null, hand: null, distanceCm: message.distanceCm });
+        }
+        else if (message.type === 'sighting') {
+          const width = message.distanceCm !== undefined
+            ? Math.max(0.06, Math.min(0.5, 55 / message.distanceCm))
+            : 0.24;
+          observe({
+            atMs: performance.now(),
+            person: {
+              x: (message.x + 1) / 2,
+              y: (message.y + 1) / 2,
+              width,
+              height: width * 1.4,
+              confidence: 1,
+            },
+            hand: null,
+            distanceCm: message.distanceCm ?? null,
+          });
         }
       });
       window.addEventListener('online', onOnline);
@@ -212,6 +259,8 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
       engine.stop();
       songDirector.dispose();
       voice.close();
+      vision.stop();
+      anticipation.reset();
       esp32.stop();
       audio.dispose();
       unsubscribeLink?.();
@@ -225,6 +274,7 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     press(kind, gaze, durationMs = 0) {
       void audio.unlock();
       songDirector.unlock();
+      startVision();
       engine.pointer(kind, gaze, durationMs);
       if (face.estop) songDirector.stop();
     },
@@ -253,6 +303,7 @@ export function createRuntime(config: AnyaEnv = defaultEnv): AnyaRuntime {
     unlockAudio() {
       void audio.unlock();
       songDirector.unlock();
+      startVision();
     },
     onSong(listener) {
       songListeners.add(listener);
